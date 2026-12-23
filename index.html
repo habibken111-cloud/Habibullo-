@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ilon o‘yini</title>
+<meta name="claude:search" content="Oddiy Ilon (Snake) o‘yini. O‘yinchi barmoq surish, tugmalar yoki klaviatura bilan ilonni boshqarib, olmalarni yig‘adi. Telefonga mos.">
+<style>
+:root{--bg:#dfe8c8;--board:#c9d6a8;--ink:#24361c;--food:#c2321f;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141c10;--board:#22301a;--ink:#cfe3a8;--food:#ff6a52;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141c10;--board:#22301a;--ink:#cfe3a8;--food:#ff6a52;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px system-ui,sans-serif;text-align:center}
+main{max-width:360px;margin:auto;padding:12px}
+h1{margin:4px 0;font-size:24px}
+canvas{width:100%;background:var(--board);border:4px solid var(--ink);border-radius:18px;box-shadow:0 8px 0 rgba(0,0,0,.2);box-sizing:border-box;touch-action:none}
+button{font:inherit;color:var(--ink);background:var(--board);border:2px solid var(--ink);border-radius:16px;padding:14px;box-shadow:0 4px 0 var(--ink);touch-action:manipulation}
+button:active{transform:translateY(4px);box-shadow:none}
+#pad{display:grid;grid-template-columns:repeat(3,72px);gap:6px;justify-content:center;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Ozod yiban</h1>
+<p>Ochko: <span id="s">0</span>. Rekord: <span id="b">0</span></p>
+<canvas id="c" width="340" height="340" aria-label="O‘yin maydoni"></canvas>
+<p id="m">Boshlash uchun yo‘nalishni bosing</p>
+<div id="pad">
+<span></span><button data-d="0,-1" aria-label="Yuqoriga">▲</button><span></span>
+<button data-d="-1,0" aria-label="Chapga">◀</button><button data-d="0,1" aria-label="Pastga">▼</button><button data-d="1,0" aria-label="O‘ngga">▶</button>
+</div>
+</main>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),$=i=>document.getElementById(i),N=17,S=20;
+let snake,dir,next,food,score,run=false,best=0,overAt=0;
+try{best=+localStorage.getItem('ilon')||0}catch(e){}
+$('b').textContent=best;
+function place(){do{food=[Math.random()*N|0,Math.random()*N|0]}while(snake.some(p=>p[0]==food[0]&&p[1]==food[1]))}
+function reset(){snake=[[8,8],[7,8],[6,8]];dir=next=[1,0];score=0;$('s').textContent=0;place();draw()}
+function draw(){
+  const css=getComputedStyle(document.documentElement);
+  g.clearRect(0,0,340,340);
+  g.fillStyle='rgba(128,160,80,.18)';
+  for(let x=0;x<N;x++)for(let y=0;y<N;y++)if((x+y)%2)g.fillRect(x*S,y*S,S,S);
+  const dot=(x,y,r,f)=>{g.fillStyle=f;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+  const fx=food[0]*S+10,fy=food[1]*S+10;
+  dot(fx,fy+1,8,css.getPropertyValue('--food'));dot(fx-3,fy-2,2,'#ffd9d0');dot(fx+3,fy-8,3,'#4c9a2a');
+  snake.forEach((p,i)=>dot(p[0]*S+10,p[1]*S+10,i?9:10,i?(i%2?'#4f9d3a':'#66b84a'):'#2f7d2a'));
+  const hx=snake[0][0]*S+10,hy=snake[0][1]*S+10,[dx,dy]=dir;
+  [-1,1].forEach(k=>{const ex=hx+dx*3-dy*k*4,ey=hy+dy*3+dx*k*4;dot(ex,ey,3,'#fff');dot(ex+dx,ey+dy,1.5,'#111')});
+}
+function turn(x,y){
+  if(!run){
+    if(Date.now()-overAt<600)return;
+    reset();run=true;$('m').textContent='Olmalarni yig‘ing';
+  }
+  if(x!=-dir[0]||y!=-dir[1])next=[x,y];
+}
+setInterval(()=>{
+  if(!run||document.hidden)return;
+  dir=next;
+  const h=[snake[0][0]+dir[0],snake[0][1]+dir[1]],eat=h[0]==food[0]&&h[1]==food[1];
+  if(!eat)snake.pop();
+  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||snake.some(p=>p[0]==h[0]&&p[1]==h[1])){
+    run=false;overAt=Date.now();$('m').textContent='O‘yin tugadi. Qayta boshlash uchun bosing';return;
+  }
+  snake.unshift(h);
+  if(eat){
+    $('s').textContent=++score;
+    if(score>best){best=score;$('b').textContent=best;try{localStorage.setItem('ilon',best)}catch(e){}}
+    place();
+  }
+  draw();
+},160);
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>turn(...b.dataset.d.split(',').map(Number)));
+addEventListener('keydown',e=>{
+  const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if(d){e.preventDefault();turn(...d)}
+});
+let t;
+c.onpointerdown=e=>t=[e.clientX,e.clientY];
+c.onpointerup=e=>{
+  if(!t)return;
+  const x=e.clientX-t[0],y=e.clientY-t[1];
+  if(Math.max(Math.abs(x),Math.abs(y))>20)Math.abs(x)>Math.abs(y)?turn(Math.sign(x),0):turn(0,Math.sign(y));
+};
+reset();
+</script>
+</body>
+</html>
